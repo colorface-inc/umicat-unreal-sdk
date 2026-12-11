@@ -1,0 +1,13 @@
+# Unreal project cruft, in case the plugin is opened inside a host project
+Binaries/
+Intermediate/
+DerivedDataCache/
+Saved/
+.vs/
+*.VC.db
+*.opensdf
+*.sdf
+*.suo
+# OS noise
+.DS_Store
+Thumbs.db

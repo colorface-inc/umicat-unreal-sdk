@@ -1,0 +1,105 @@
+// Copyright (c) 2026 Colorface Inc. MIT License.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "UmicatAITypes.h"
+#include "UmicatAISubsystem.generated.h"
+
+/**
+ * umicat AI for a game on Steam. A GameInstance subsystem, so it is reachable
+ * anywhere the Godot SDK's `UmicatAI` autoload would be:
+ *
+ *   auto* AI = GetGameInstance()->GetSubsystem<UUmicatAISubsystem>();
+ *   AI->SetSteamTicketProvider(MyProvider);
+ *   AI->Configure(TEXT("<your AI service project id>"));
+ *
+ *   TSharedRef<FJsonObject> Req = MakeShared<FJsonObject>();
+ *   Req->SetStringField(TEXT("playbook"), TEXT("innkeeper"));
+ *   AI->Act(Req, FUmicatActDelegate::CreateLambda(
+ *       [](const FUmicatActResult& R){ if (R.bOk) UE_LOG(LogTemp, Log, TEXT("%s"), *R.Say); }));
+ *
+ * It signs the player in by itself: it asks the ticket provider for a Web API
+ * ticket, exchanges it once for a short-lived token, and keeps the token until it
+ * is about to expire or the server refuses it — then it gets a fresh ticket and
+ * retries the call once. Nothing fails hard: every delegate gets a result with
+ * bOk, or bOk == false and an Error {Code, Status, Message}.
+ *
+ * Error codes: steam_unavailable, not_configured, unauthorized(401),
+ * forbidden(403), not_found(404), conflict(409), budget(402), limited(429),
+ * bad_request(400), steam_key(502), timeout, network, server. Treat budget and
+ * limited as "the character is quiet for now".
+ *
+ * DEVELOPING WITHOUT STEAM: in an editor build, set UMICAT_DEV_TOKEN (or
+ * FUmicatOptions::DevToken) to a umicat access token and the SDK signs in as you,
+ * no Steam needed. A packaged game ignores it (guarded by GIsEditor).
+ */
+UCLASS()
+class UMICATAI_API UUmicatAISubsystem : public UGameInstanceSubsystem
+{
+    GENERATED_BODY()
+
+public:
+    void Configure(const FString& ProjectId, const FUmicatOptions& Options = FUmicatOptions());
+
+    /** The developer's Steam ticket source. Must be set before a Steam (non-dev) sign-in. */
+    void SetSteamTicketProvider(FUmicatTicketProvider Provider) { TicketProvider = MoveTemp(Provider); }
+
+    /** Ask a playbook's character what it says and does. Request is the server's act body as JSON. */
+    void Act(const TSharedRef<FJsonObject>& Request, FUmicatActDelegate OnDone);
+
+    /** A one-shot completion with no playbook. */
+    void Complete(const TSharedRef<FJsonObject>& Request, FUmicatCompleteDelegate OnDone);
+
+    /** Sign in now rather than on the first call. Concurrent callers share one sign-in. */
+    void SignIn(FUmicatSignInDelegate OnDone);
+
+    void SignOut();
+
+    bool IsSignedIn() const;
+    bool IsDevSession() const { return SteamId.StartsWith(TEXT("dev:")); }
+    const FString& GetSteamId() const { return SteamId; }
+
+    /** Developer sessions only: call the workspace playbooks, not the release. */
+    bool bUseDrafts = true;
+    /** Developer sessions only: made-up replies, no model call, no cost. */
+    bool bFakeReplies = false;
+
+private:
+    // ---- internal plumbing ----
+    struct FPostResult
+    {
+        bool bOk = false;
+        TSharedPtr<FJsonObject> Body;
+        FUmicatError Error;
+    };
+    DECLARE_DELEGATE_OneParam(FPostDelegate, const FPostResult&);
+
+    void CallRaw(const FString& Path, const TSharedRef<FJsonObject>& Body, FPostDelegate OnDone);
+    void Post(const FString& Path, const TSharedRef<FJsonObject>& Body, bool bWithToken, const FString& BearerOverride, FPostDelegate OnDone);
+
+    void ExchangeFreshTicket(FUmicatSignInDelegate OnDone);
+    void DevSession(const FString& AccessToken, FUmicatSignInDelegate OnDone);
+    FUmicatSession AdoptSession(const TSharedPtr<FJsonObject>& Body);
+    void FinishSignIn(const FUmicatSession& Session);
+
+    FString DevToken() const;
+    FString DevQuery(const FString& Path) const;
+
+    static FString CodeForStatus(int32 Status);
+    static FUmicatError Fail(const FString& Code, int32 Status, const FString& Message);
+    static int64 NowMs();
+
+    FString ProjectId;
+    FString BaseUrl = TEXT("https://api.umicat.ai");
+    float TimeoutSeconds = 30.f;
+    FString DevTokenOverride;
+    FUmicatTicketProvider TicketProvider;
+
+    FString Token;
+    int64 TokenExpiresMs = 0;
+    FString SteamId;
+
+    bool bSigningIn = false;
+    TArray<FUmicatSignInDelegate> PendingSignIns;
+};
