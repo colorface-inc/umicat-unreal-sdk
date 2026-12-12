@@ -2,8 +2,9 @@
 
 ## 0.1.0 — unreleased
 
-First skeleton of the Unreal Engine plugin for an umicat AI service
-(umicat-design ADR-070). A reference implementation — **not yet compiled or run**.
+First Unreal Engine plugin for an umicat AI service (umicat-design ADR-070).
+**Compiles on UE 5.9 (macOS arm64, Xcode 27.1); the dev-phase layer-3 e2e passes
+on prod (2026-12-11).** Steam phases (a, b) still to run.
 
 - `UUmicatAISubsystem` (GameInstance subsystem): `Configure`, `Act`, `Complete`,
   `SignIn`, `IsDevSession`, `bUseDrafts`, `bFakeReplies`, mirroring the Godot and
@@ -16,5 +17,12 @@ First skeleton of the Unreal Engine plugin for an umicat AI service
   with `?playbooks=draft` and `?fake=1`.
 - HTTP status mapped to stable error codes; never fails hard.
 
-Not done: a build in a real UE project, a ported layer-3 e2e, Blueprint nodes,
-a packaged-build guard test, timeout vs network refinement, a Marketplace listing.
+- Layer-3 e2e: an Editor-only `UmicatAITests` module with a headless commandlet
+  (`UUmicatSdkE2ECommandlet`) driven by
+  `umicat-infra/playwright/ai-service-unreal-sdk-e2e.mjs`. Dev phases green on prod.
+- Fixed: each module now has `IMPLEMENT_MODULE` (without it the plugin compiled
+  but failed to initialize at load).
+
+Not done: the Steam phases (a, b) of the e2e and the test seams they need,
+Blueprint nodes, a packaged-build guard test, timeout vs network refinement,
+a Marketplace listing.

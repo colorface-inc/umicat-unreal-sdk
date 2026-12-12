@@ -18,6 +18,11 @@
       "Name": "UmicatAI",
       "Type": "Runtime",
       "LoadingPhase": "Default"
+    },
+    {
+      "Name": "UmicatAITests",
+      "Type": "Editor",
+      "LoadingPhase": "Default"
     }
   ]
 }
