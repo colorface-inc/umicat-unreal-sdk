@@ -73,6 +73,7 @@ void UUmicatAISubsystem::SignIn(FUmicatSignInDelegate OnDone)
 void UUmicatAISubsystem::FinishSignIn(const FUmicatSession& Session)
 {
     bSigningIn = false;
+    if (Session.bOk) OnSignedIn.Broadcast(Session);
     TArray<FUmicatSignInDelegate> Waiters = MoveTemp(PendingSignIns);
     PendingSignIns.Reset();
     for (const FUmicatSignInDelegate& W : Waiters) W.ExecuteIfBound(Session);

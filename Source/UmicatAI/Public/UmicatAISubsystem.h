@@ -65,6 +65,20 @@ public:
     /** Developer sessions only: made-up replies, no model call, no cost. */
     bool bFakeReplies = false;
 
+    /** Fires after each successful sign-in. Useful to know when the player is ready. */
+    FUmicatSignedInEvent OnSignedIn;
+
+    /** The HTTP base URL in use (default https://api.umicat.ai). */
+    const FString& GetBaseUrl() const { return BaseUrl; }
+    /** Override the HTTP base URL (trailing slashes trimmed). Mostly for tests / self-hosting. */
+    void SetBaseUrl(const FString& InBaseUrl) { BaseUrl = InBaseUrl; while (BaseUrl.EndsWith(TEXT("/"))) BaseUrl.LeftChopInline(1); }
+    /** Seconds before an HTTP call gives up with "timeout". */
+    float GetTimeoutSeconds() const { return TimeoutSeconds; }
+    void SetTimeoutSeconds(float InSeconds) { if (InSeconds > 0.f) TimeoutSeconds = InSeconds; }
+
+    /** TEST SEAM — force a token the server will reject, to exercise the 401 re-sign path. Not for game code. */
+    void OverrideTokenForTesting(const FString& InToken) { Token = InToken; TokenExpiresMs = NowMs() + 3600 * 1000; }
+
 private:
     // ---- internal plumbing ----
     struct FPostResult

@@ -3,8 +3,8 @@
 ## 0.1.0 — unreleased
 
 First Unreal Engine plugin for an umicat AI service (umicat-design ADR-070).
-**Compiles on UE 5.9 (macOS arm64, Xcode 27.1); the dev-phase layer-3 e2e passes
-on prod (2026-12-11).** Steam phases (a, b) still to run.
+**Compiles on UE 5.9 (macOS arm64, Xcode 27.1); the full layer-3 e2e incl. both
+Steam phases passes on prod (2026-12-11).**
 
 - `UUmicatAISubsystem` (GameInstance subsystem): `Configure`, `Act`, `Complete`,
   `SignIn`, `IsDevSession`, `bUseDrafts`, `bFakeReplies`, mirroring the Godot and
@@ -19,10 +19,14 @@ on prod (2026-12-11).** Steam phases (a, b) still to run.
 
 - Layer-3 e2e: an Editor-only `UmicatAITests` module with a headless commandlet
   (`UUmicatSdkE2ECommandlet`) driven by
-  `umicat-infra/playwright/ai-service-unreal-sdk-e2e.mjs`. Dev phases green on prod.
+  `umicat-infra/playwright/ai-service-unreal-sdk-e2e.mjs`. Full run incl. both
+  Steam phases green on prod; the Steam ticket is supplied by a host module
+  (engine-bundled Steamworks SDK) via `UmicatE2E_SetSteamTicketProvider`, so the
+  shipped runtime module depends on no Steam wrapper. See `TESTING.md`.
+- Test seams on the subsystem: `OnSignedIn`, `Get/SetBaseUrl`,
+  `Get/SetTimeoutSeconds`, `OverrideTokenForTesting`.
 - Fixed: each module now has `IMPLEMENT_MODULE` (without it the plugin compiled
   but failed to initialize at load).
 
-Not done: the Steam phases (a, b) of the e2e and the test seams they need,
-Blueprint nodes, a packaged-build guard test, timeout vs network refinement,
-a Marketplace listing.
+Not done: Blueprint nodes, a packaged-build guard test, timeout vs network
+refinement, a Marketplace listing.

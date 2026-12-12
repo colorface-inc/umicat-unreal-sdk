@@ -72,6 +72,9 @@ DECLARE_DELEGATE_OneParam(FUmicatActDelegate, const FUmicatActResult&);
 DECLARE_DELEGATE_OneParam(FUmicatCompleteDelegate, const FUmicatCompleteResult&);
 DECLARE_DELEGATE_OneParam(FUmicatSignInDelegate, const FUmicatSession&);
 
+/** Broadcast once per successful sign-in (shared concurrent callers counted once). */
+DECLARE_MULTICAST_DELEGATE_OneParam(FUmicatSignedInEvent, const FUmicatSession&);
+
 /**
  * The developer supplies this. It obtains a hex-encoded Steam Web API ticket for
  * the identity "umicat" (GetAuthTicketForWebApi("umicat")) for the current player,

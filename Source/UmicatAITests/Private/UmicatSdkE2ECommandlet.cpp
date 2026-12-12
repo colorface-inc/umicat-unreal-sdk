@@ -3,6 +3,7 @@
 
 #include "UmicatAISubsystem.h"
 #include "UmicatAITypes.h"
+#include "UmicatSdkE2ESteam.h"
 
 #include "HttpModule.h"
 #include "HttpManager.h"
@@ -15,6 +16,12 @@
 #include "UObject/StrongObjectPtr.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogUmicatE2E, Display, All);
+
+// The host registers a Steam ticket provider here (see UmicatSdkE2ESteam.h) so this
+// module never depends on the Steamworks SDK.
+static FUmicatTicketProvider GSteamProvider;
+void UmicatE2E_SetSteamTicketProvider(FUmicatTicketProvider Provider) { GSteamProvider = MoveTemp(Provider); }
+FUmicatTicketProvider UmicatE2E_GetSteamTicketProvider() { return GSteamProvider; }
 
 namespace
 {
@@ -165,6 +172,110 @@ namespace
               TEXT("a bad developer token is unauthorized, not a Steam fallback"),
               R.bOk ? TEXT("unexpectedly ok") : R.Error.Code);
     }
+
+    // Real Steam: the driver released a "suspect" whose character ends every reply with "meow".
+    void PhaseA(UUmicatAISubsystem* AI)
+    {
+        int32 SignIns = 0;
+        const FDelegateHandle H = AI->OnSignedIn.AddLambda([&SignIns](const FUmicatSession&) { ++SignIns; });
+
+        // Two calls before anyone has signed in must share ONE ticket and ONE exchange.
+        TSharedRef<FUmicatActResult> R0 = MakeShared<FUmicatActResult>();
+        TSharedRef<FUmicatActResult> R1 = MakeShared<FUmicatActResult>();
+        TSharedRef<bool> D0 = MakeShared<bool>(false);
+        TSharedRef<bool> D1 = MakeShared<bool>(false);
+        {
+            TSharedRef<FJsonObject> Q0 = ActBody(TEXT("suspect")); AddHistory(Q0, TEXT("player"), TEXT("Where were you at midnight?"));
+            TSharedRef<FJsonObject> Q1 = ActBody(TEXT("suspect")); AddHistory(Q1, TEXT("player"), TEXT("Where were you at midnight?"));
+            AI->Act(Q0, FUmicatActDelegate::CreateLambda([R0, D0](const FUmicatActResult& R) { *R0 = R; *D0 = true; }));
+            AI->Act(Q1, FUmicatActDelegate::CreateLambda([R1, D1](const FUmicatActResult& R) { *R1 = R; *D1 = true; }));
+        }
+        const bool bBoth = WaitFor([D0, D1] { return *D0 && *D1; });
+        Check(bBoth && R0->bOk && R1->bOk, TEXT("two concurrent first calls both answer"),
+              R0->bOk ? R1->Error.Message : R0->Error.Message);
+        Check(SignIns == 1, TEXT("and share one sign-in"), FString::FromInt(SignIns));
+        Check(R0->Say.ToLower().Contains(TEXT("meow")), TEXT("the reply follows the released playbook"), R0->Say);
+        // The server redacts the developer's balance to -1 for a player (not absent).
+        double Balance = 0;
+        const bool bHasBal = R0->Usage.IsValid() && R0->Usage->TryGetNumberField(TEXT("balanceCredits"), Balance);
+        Check(bHasBal && Balance == -1.0, TEXT("the developer's balance is redacted in the reply"),
+              bHasBal ? FString::SanitizeFloat(Balance) : TEXT("absent"));
+        Check(AI->GetSteamId().Len() == 17, TEXT("the SDK knows the player's SteamID"), AI->GetSteamId());
+
+        bool bDone = false;
+        {
+            TSharedRef<FJsonObject> Q = MakeShared<FJsonObject>();
+            Q->SetStringField(TEXT("prompt"), TEXT("Reply with the single word: ready"));
+            const FUmicatCompleteResult R = CompleteSync(AI, Q, bDone);
+            Check(bDone && R.bOk && R.Text.ToLower().Contains(TEXT("ready")), TEXT("complete answers"),
+                  R.bOk ? R.Text : R.Error.Message);
+        }
+
+        // A token the server no longer accepts: one fresh ticket, one retry, caller never sees it.
+        AI->OverrideTokenForTesting(TEXT("not-a-token"));
+        {
+            const FUmicatActResult R = ActSync(AI, ActBody(TEXT("suspect")), bDone);
+            Check(bDone && R.bOk, TEXT("a refused token is replaced and the call retried"), R.bOk ? FString() : R.Error.Message);
+            Check(SignIns == 2, TEXT("with exactly one new sign-in"), FString::FromInt(SignIns));
+        }
+
+        {
+            const FUmicatActResult R = ActSync(AI, ActBody(TEXT("ghost")), bDone);
+            Check(bDone && !R.bOk && R.Error.Code == TEXT("not_found") && R.Error.Message.Contains(TEXT("ghost")),
+                  TEXT("a playbook not in the release is not_found, naming it"), R.Error.Code + TEXT(": ") + R.Error.Message);
+        }
+
+        const float SavedTimeout = AI->GetTimeoutSeconds();
+        AI->SetTimeoutSeconds(1.f);
+        {
+            TSharedRef<FJsonObject> Q = ActBody(TEXT("suspect"));
+            TSharedRef<FJsonObject> Obs = MakeShared<FJsonObject>();
+            Obs->SetStringField(TEXT("note"), TEXT("force a slow path if the server is quick; otherwise this may answer"));
+            Q->SetObjectField(TEXT("observation"), Obs);
+            const FUmicatActResult R = ActSync(AI, Q, bDone);
+            Check(bDone && (R.bOk || R.Error.Code == TEXT("timeout")), TEXT("a slow answer times out (or answers)"),
+                  R.bOk ? FString(TEXT("ok")) : R.Error.Code);
+        }
+        AI->SetTimeoutSeconds(SavedTimeout);
+
+        const FString SavedBase = AI->GetBaseUrl();
+        AI->SetBaseUrl(TEXT("http://127.0.0.1:9"));
+        {
+            const FUmicatActResult R = ActSync(AI, ActBody(TEXT("suspect")), bDone);
+            Check(bDone && !R.bOk && R.Error.Code == TEXT("network"), TEXT("an unreachable server is a network error"), R.Error.Code);
+        }
+        AI->SetBaseUrl(SavedBase);
+
+        {
+            FUmicatOptions Opt;
+            if (!SavedBase.IsEmpty()) Opt.BaseUrl = SavedBase;
+            AI->Configure(FString(), Opt); // no project id; provider stays set
+            const FUmicatActResult R = ActSync(AI, ActBody(TEXT("suspect")), bDone);
+            Check(bDone && !R.bOk && R.Error.Code == TEXT("not_configured"), TEXT("no project id is not_configured"), R.Error.Code);
+        }
+
+        AI->OnSignedIn.Remove(H);
+    }
+
+    // The driver turned on fake replies being refused in a Steam session, and set this
+    // player's daily cap below what phase a already spent.
+    void PhaseB(UUmicatAISubsystem* AI)
+    {
+        bool bDone = false;
+        AI->bFakeReplies = true;
+        {
+            const FUmicatActResult R = ActSync(AI, ActBody(TEXT("suspect")), bDone);
+            Check(bDone && !R.bOk && R.Error.Code == TEXT("bad_request") && R.Error.Message.Contains(TEXT("developer session")),
+                  TEXT("a Steam session cannot ask for fake replies"), R.Error.Code + TEXT(": ") + R.Error.Message);
+        }
+        AI->bFakeReplies = false;
+
+        {
+            const FUmicatActResult R = ActSync(AI, ActBody(TEXT("suspect")), bDone);
+            Check(bDone && !R.bOk && R.Error.Code == TEXT("limited") && R.Error.Message.Contains(TEXT("daily")),
+                  TEXT("the per-player daily cap is limited"), R.Error.Code + TEXT(": ") + R.Error.Message);
+        }
+    }
 }
 
 int32 UUmicatSdkE2ECommandlet::Main(const FString& /*Params*/)
@@ -186,8 +297,22 @@ int32 UUmicatSdkE2ECommandlet::Main(const FString& /*Params*/)
 
     if (Phase == TEXT("dev")) PhaseDev(AI.Get());
     else if (Phase == TEXT("dev_bad")) PhaseDevBad(AI.Get());
+    else if (Phase == TEXT("a") || Phase == TEXT("b"))
+    {
+        FUmicatTicketProvider Provider = UmicatE2E_GetSteamTicketProvider();
+        if (!Provider)
+        {
+            Check(false, TEXT("a Steam ticket provider is wired"),
+                  TEXT("the host registered none — build the UmicatHostSteam module and run with Steam signed in"));
+        }
+        else
+        {
+            AI->SetSteamTicketProvider(MoveTemp(Provider));
+            if (Phase == TEXT("a")) PhaseA(AI.Get()); else PhaseB(AI.Get());
+        }
+    }
     else Check(false, FString::Printf(TEXT("phase '%s' not implemented in the commandlet"), *Phase),
-               TEXT("dev / dev_bad only until the Steam ticket provider is wired (phases a, b)"));
+               TEXT("expected dev / dev_bad / a / b"));
 
     UE_LOG(LogUmicatE2E, Display, TEXT("UMICATE2E DONE %d"), GFailures);
     return GFailures;
