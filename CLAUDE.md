@@ -48,8 +48,14 @@ SetTimeout` is UE 5.4+; on 5.3 use `FHttpModule::Get().SetHttpTimeout` instead.
 
 ## Status / not done
 
-**Not compiled or run.** This is a reference-implementation skeleton written
-without an Unreal install. Before trusting it: build it in a UE project, and
+**Compiles, not yet e2e-run.** Builds clean against **UE 5.9 on macOS arm64
+with Xcode 27.1** (2026-12-11), producing `libUnrealEditor-UmicatAI.dylib`. The
+first compile surfaced three fixes, all peripheral (no logic change): the host
+Target needed `BuildSettingsVersion.V8` (UE 5.9's new warning-level defaults vs.
+an installed engine's shared build environment); the local helper `MakeError`
+collided with UE's global variadic `MakeError` template and was renamed
+`MakeUmicatError`; and a plugin symlinked out-of-tree confused UBA's paths, so
+the throwaway host builds with cleaned Intermediates and `-NoUBA`. Still to do:
 port the layer-3 e2e (as the Godot/Unity SDKs have) — a minimal UE project
 driving the subsystem against prod (shared sign-in, 401 re-exchange, error
 codes, the per-player cap, reverse-verified). The coarse bits to revisit first:

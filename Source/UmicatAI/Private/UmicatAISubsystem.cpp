@@ -16,7 +16,7 @@ namespace
     constexpr int64 RenewMarginMs = 60 * 1000; // renew well before expiry, so a call never leaves with a dying token
     const TCHAR* UserAgent = TEXT("umicat-unreal-sdk/0.1.0");
 
-    FUmicatError MakeError(const FString& Code, int32 Status, const FString& Message)
+    FUmicatError MakeUmicatError(const FString& Code, int32 Status, const FString& Message)
     {
         FUmicatError E; E.Code = Code; E.Status = Status; E.Message = Message; return E;
     }
@@ -248,7 +248,7 @@ void UUmicatAISubsystem::Post(const FString& Path, const TSharedRef<FJsonObject>
         {
             // UE does not cleanly separate a timeout from other connection failures here;
             // both surface as "network". Refine with GetFailureReason() on UE 5.4+ if needed.
-            Out.Error = MakeError(TEXT("network"), 0, TEXT("the request failed (no response)"));
+            Out.Error = MakeUmicatError(TEXT("network"), 0, TEXT("the request failed (no response)"));
             OnDone.ExecuteIfBound(Out);
             return;
         }
@@ -267,7 +267,7 @@ void UUmicatAISubsystem::Post(const FString& Path, const TSharedRef<FJsonObject>
         }
         FString Message = Text;
         if (Parsed.IsValid()) Parsed->TryGetStringField(TEXT("message"), Message);
-        Out.Error = MakeError(CodeForStatus(Status), Status, Message);
+        Out.Error = MakeUmicatError(CodeForStatus(Status), Status, Message);
         OnDone.ExecuteIfBound(Out);
     });
     Req->ProcessRequest();
@@ -309,7 +309,7 @@ FString UUmicatAISubsystem::CodeForStatus(int32 Status)
 
 FUmicatError UUmicatAISubsystem::Fail(const FString& Code, int32 Status, const FString& Message)
 {
-    return MakeError(Code, Status, Message);
+    return MakeUmicatError(Code, Status, Message);
 }
 
 int64 UUmicatAISubsystem::NowMs()
