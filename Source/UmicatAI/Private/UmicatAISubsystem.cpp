@@ -183,6 +183,24 @@ void UUmicatAISubsystem::Act(const TSharedRef<FJsonObject>& Request, FUmicatActD
     }));
 }
 
+void UUmicatAISubsystem::RunTask(const FString& Task, const TSharedRef<FJsonObject>& Variables, FUmicatCompleteDelegate OnDone)
+{
+    TSharedRef<FJsonObject> Request = MakeShared<FJsonObject>();
+    Request->SetStringField(TEXT("task"), Task);
+    Request->SetObjectField(TEXT("variables"), Variables);
+    CallRaw(TEXT("/task"), Request, FPostDelegate::CreateLambda([OnDone](const FPostResult& R)
+    {
+        FUmicatCompleteResult Out;
+        if (!R.bOk) { Out.bOk = false; Out.Error = R.Error; OnDone.ExecuteIfBound(Out); return; }
+        // one-of with no matching choice: the server answers ok:false and no text.
+        bool bServerOk = true;
+        R.Body->TryGetBoolField(TEXT("ok"), bServerOk);
+        Out.bOk = bServerOk;
+        R.Body->TryGetStringField(TEXT("text"), Out.Text);
+        OnDone.ExecuteIfBound(Out);
+    }));
+}
+
 void UUmicatAISubsystem::Complete(const TSharedRef<FJsonObject>& Request, FUmicatCompleteDelegate OnDone)
 {
     CallRaw(TEXT("/complete"), Request, FPostDelegate::CreateLambda([OnDone](const FPostResult& R)
@@ -288,6 +306,7 @@ FString UUmicatAISubsystem::DevQuery(const FString& Path) const
     if (!IsDevSession()) return FString();
     TArray<FString> Q;
     if (bUseDrafts && Path == TEXT("/act")) Q.Add(TEXT("playbooks=draft"));
+    if (bUseDrafts && Path == TEXT("/task")) Q.Add(TEXT("tasks=draft"));
     if (bFakeReplies) Q.Add(TEXT("fake=1"));
     return Q.Num() == 0 ? FString() : TEXT("?") + FString::Join(Q, TEXT("&"));
 }

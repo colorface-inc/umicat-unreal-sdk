@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 — unreleased
+
+- `RunTask(Task, Variables, OnDone)`: run a task of the AI service by name
+  (umicat-design ADR-075). The prompt is a file in the project; the game sends
+  the name and the values it declares. `bUseDrafts` covers tasks as it covers
+  playbooks.
+- `Complete` is documented as what it is on the server: refused (403) for a
+  released game unless the project's owner turned on "Accept prompts written in
+  the game". It always works in a developer session.
+
 ## 0.1.0 — unreleased
 
 First Unreal Engine plugin for an umicat AI service (umicat-design ADR-070).

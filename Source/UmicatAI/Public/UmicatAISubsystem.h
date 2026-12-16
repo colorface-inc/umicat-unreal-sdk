@@ -48,7 +48,23 @@ public:
     /** Ask a playbook's character what it says and does. Request is the server's act body as JSON. */
     void Act(const TSharedRef<FJsonObject>& Request, FUmicatActDelegate OnDone);
 
-    /** A one-shot completion with no playbook. */
+    /**
+     * Run a task: a prompt you wrote in the AI service project
+     * (public/tasks/<name>.md), by name, with the values it declares. The game
+     * never sends the prompt. Variables is a JSON object: {"rarity":"rare","level":12}.
+     *
+     * A value that does not fit what the task declares comes back with bOk=false
+     * and Error.Status 400 naming the variable; no model is called. A task whose
+     * output is one-of answers with one of its choices, or bOk=false with no text
+     * when the model's answer was none of them.
+     */
+    void RunTask(const FString& Task, const TSharedRef<FJsonObject>& Variables, FUmicatCompleteDelegate OnDone);
+
+    /**
+     * A completion whose PROMPT the game supplies. A released game gets 403 from
+     * this unless the project's owner turned on "Accept prompts written in the
+     * game" — use RunTask instead. It always works in a developer session.
+     */
     void Complete(const TSharedRef<FJsonObject>& Request, FUmicatCompleteDelegate OnDone);
 
     /** Sign in now rather than on the first call. Concurrent callers share one sign-in. */

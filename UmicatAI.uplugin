@@ -1,7 +1,7 @@
 {
   "FileVersion": 3,
-  "Version": 1,
-  "VersionName": "0.1.0",
+  "Version": 2,
+  "VersionName": "0.2.0",
   "FriendlyName": "umicat AI",
   "Description": "Call umicat AI characters from your Steam game: Steam sign-in, a short-lived per-player token, and act/complete over HTTPS. No model key ships in your build.",
   "Category": "AI",

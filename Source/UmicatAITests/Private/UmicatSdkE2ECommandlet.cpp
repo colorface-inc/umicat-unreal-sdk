@@ -86,6 +86,15 @@ namespace
         return *Res;
     }
 
+    FUmicatCompleteResult TaskSync(UUmicatAISubsystem* AI, const FString& Task, const TSharedRef<FJsonObject>& Vars, bool& bOutDone)
+    {
+        TSharedRef<FUmicatCompleteResult> Res = MakeShared<FUmicatCompleteResult>();
+        TSharedRef<bool> bDone = MakeShared<bool>(false);
+        AI->RunTask(Task, Vars, FUmicatCompleteDelegate::CreateLambda([Res, bDone](const FUmicatCompleteResult& R) { *Res = R; *bDone = true; }));
+        bOutDone = WaitFor([bDone] { return *bDone; });
+        return *Res;
+    }
+
     FUmicatCompleteResult CompleteSync(UUmicatAISubsystem* AI, const TSharedRef<FJsonObject>& Req, bool& bOutDone)
     {
         TSharedRef<FUmicatCompleteResult> Res = MakeShared<FUmicatCompleteResult>();
@@ -159,7 +168,22 @@ namespace
             Req->SetStringField(TEXT("prompt"), TEXT("Name three suspects"));
             const FUmicatCompleteResult R = CompleteSync(AI, Req, bDone);
             Check(bDone && R.bOk && R.Text.StartsWith(TEXT("[fake completion]")),
-                  TEXT("fake completions too"), R.bOk ? R.Text : R.Error.Message);
+                  TEXT("fake completions too — a developer may always send a prompt"), R.bOk ? R.Text : R.Error.Message);
+        }
+        // The DRAFT task (unreleased): bUseDrafts covers tasks as it covers playbooks.
+        {
+            TSharedRef<FJsonObject> V = MakeShared<FJsonObject>();
+            V->SetStringField(TEXT("word"), TEXT("x"));
+            const FUmicatCompleteResult R = TaskSync(AI, TEXT("draft_only"), V, bDone);
+            Check(bDone && R.bOk && R.Text == TEXT("[fake reply for task draft_only]"),
+                  TEXT("a draft task is callable from the editor"), R.bOk ? R.Text : R.Error.Message);
+        }
+        {
+            TSharedRef<FJsonObject> V = MakeShared<FJsonObject>();
+            V->SetStringField(TEXT("word"), TEXT("this is far too long"));
+            const FUmicatCompleteResult R = TaskSync(AI, TEXT("draft_only"), V, bDone);
+            Check(bDone && !R.bOk && R.Error.Status == 400 && R.Error.Message.Contains(TEXT("at most 5 characters")),
+                  TEXT("and checks its variables like a released one"), R.Error.Message);
         }
         AI->bFakeReplies = false;
     }
@@ -207,8 +231,26 @@ namespace
             TSharedRef<FJsonObject> Q = MakeShared<FJsonObject>();
             Q->SetStringField(TEXT("prompt"), TEXT("Reply with the single word: ready"));
             const FUmicatCompleteResult R = CompleteSync(AI, Q, bDone);
-            Check(bDone && R.bOk && R.Text.ToLower().Contains(TEXT("ready")), TEXT("complete answers"),
-                  R.bOk ? R.Text : R.Error.Message);
+            // A prompt written in the game: a released game is refused unless the owner allowed it.
+            Check(bDone && !R.bOk && R.Error.Status == 403 && R.Error.Message.Contains(TEXT("does not accept prompts written in the game")),
+                  TEXT("complete from a released game is refused by default"), R.bOk ? R.Text : R.Error.Message);
+        }
+        // A task: the prompt is in the AI service project, the game sends a name and values.
+        {
+            TSharedRef<FJsonObject> V = MakeShared<FJsonObject>();
+            V->SetStringField(TEXT("said"), TEXT("Give me your gold or else."));
+            V->SetStringField(TEXT("loud"), TEXT("shouting"));
+            const FUmicatCompleteResult R = TaskSync(AI, TEXT("mood"), V, bDone);
+            Check(bDone && R.bOk && (R.Text == TEXT("friendly") || R.Text == TEXT("hostile")),
+                  TEXT("a released task answers with one of its choices"), R.bOk ? R.Text : R.Error.Message);
+        }
+        {
+            TSharedRef<FJsonObject> V = MakeShared<FJsonObject>();
+            V->SetStringField(TEXT("said"), TEXT("hi"));
+            V->SetStringField(TEXT("loud"), TEXT("whispering"));
+            const FUmicatCompleteResult R = TaskSync(AI, TEXT("mood"), V, bDone);
+            Check(bDone && !R.bOk && R.Error.Status == 400 && R.Error.Message.Contains(TEXT("\"loud\" must be one of")),
+                  TEXT("a value that does not fit is refused, naming the variable"), R.Error.Message);
         }
 
         // A token the server no longer accepts: one fresh ticket, one retry, caller never sees it.
