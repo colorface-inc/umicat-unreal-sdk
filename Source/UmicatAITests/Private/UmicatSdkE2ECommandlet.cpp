@@ -144,6 +144,20 @@ namespace
             Args->SetStringField(TEXT("certainty"), TEXT("number"));
             A->SetObjectField(TEXT("args"), Args);
             Actions.Add(MakeShared<FJsonValueObject>(A));
+            {
+                // A second action, required, with limits: the fake calls only the first.
+                TSharedRef<FJsonObject> Mood = MakeShared<FJsonObject>();
+                Mood->SetStringField(TEXT("name"), TEXT("set_mood"));
+                Mood->SetBoolField(TEXT("required"), true);
+                TSharedRef<FJsonObject> MoodArgs = MakeShared<FJsonObject>();
+                TSharedRef<FJsonObject> Trust = MakeShared<FJsonObject>();
+                Trust->SetStringField(TEXT("type"), TEXT("integer"));
+                Trust->SetNumberField(TEXT("min"), 0);
+                Trust->SetNumberField(TEXT("max"), 100);
+                MoodArgs->SetObjectField(TEXT("trust"), Trust);
+                Mood->SetObjectField(TEXT("args"), MoodArgs);
+                Actions.Add(MakeShared<FJsonValueObject>(Mood));
+            }
             Req->SetArrayField(TEXT("actions"), Actions);
 
             const FUmicatActResult R = ActSync(AI, Req, bDone);
@@ -161,6 +175,8 @@ namespace
             if (bActionShape && R.Do[0].Args.IsValid()) R.Do[0].Args->TryGetNumberField(TEXT("certainty"), Certainty);
             Check(bActionShape && Certainty == 1.0,
                   TEXT("with the declared action and example arguments"), FString::FromInt(R.Do.Num()));
+            Check(R.Missing.Num() == 1 && R.Missing[0] == TEXT("set_mood") && R.Rejected.Num() == 0,
+                  TEXT("a required action it did not call comes back under Missing"), FString::Join(R.Missing, TEXT(",")));
         }
 
         {

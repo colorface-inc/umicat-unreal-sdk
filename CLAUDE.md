@@ -86,10 +86,14 @@ Blueprint nodes and a Marketplace listing are later.
 the reply stopped at `maxTokens` (server ADR-074 D10). Unset `maxTokens` = as
 long as the model allows.
 
+`FUmicatActResult::Rejected` / `::Missing` (0.4.0): calls that broke a limit
+declared on an arg, and actions sent with `"required": true` that got no
+accepted call. The request is raw JSON, so declaring them needed no change.
+
 ## Releasing
 
 Public, installed by copying the plugin. Bump `UmicatAI.uplugin` (`Version` and
 `VersionName`), the `UserAgent` string in `UmicatAISubsystem.cpp` (it said
 0.1.0 until 0.3.0), the README status line and `CHANGELOG.md`; compile through
 the e2e host (`Build.sh UmicatHostEditor Mac Development -Project=…`); tag
-`vX.Y.Z`. 0.3.0 on 2026-12-19.
+`vX.Y.Z`. 0.3.0 and 0.4.0 on 2026-12-19.

@@ -26,6 +26,14 @@ struct FUmicatAction
     TSharedPtr<FJsonObject> Args;
 };
 
+/** A call that broke a limit declared on the action's args (enum, min, max). Reason is for a developer to read, not to branch on. */
+struct FUmicatRejectedAction
+{
+    FString Name;
+    TSharedPtr<FJsonObject> Args;
+    FString Reason;
+};
+
 /** What a character said and chose to do. Never thrown: check bOk. */
 struct FUmicatActResult
 {
@@ -35,6 +43,10 @@ struct FUmicatActResult
     TSharedPtr<FJsonObject> Usage;
     /** True when the reply stopped at maxTokens: the line may be cut off or missing (and was still charged). Raise maxTokens, or leave it unset. */
     bool bTruncated = false;
+    /** Calls that broke a declared limit. Not in Do; never carried out by the server. */
+    TArray<FUmicatRejectedAction> Rejected;
+    /** Actions declared with "required": true that have no accepted call this turn. Your game decides what that means. */
+    TArray<FString> Missing;
     FUmicatError Error;
 };
 

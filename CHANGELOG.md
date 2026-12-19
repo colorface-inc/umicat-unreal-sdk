@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — 2026-12-19
+
+- `FUmicatActResult::Rejected` (calls that broke a limit declared on an arg:
+  `{"type": "integer", "min": 0, "max": 100}` or `{"enum": [...]}`; not in `Do`)
+  and `FUmicatActResult::Missing` (actions sent with `"required": true` that have
+  no accepted call this turn). The request is your own JSON, so declaring limits
+  and `required` needs no SDK change.
+
 ## 0.3.0 — 2026-12-19
 
 - `bTruncated` on `FUmicatActResult` and `FUmicatCompleteResult`: true when the

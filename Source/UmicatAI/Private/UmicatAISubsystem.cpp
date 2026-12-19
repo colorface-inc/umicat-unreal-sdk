@@ -14,7 +14,7 @@
 namespace
 {
     constexpr int64 RenewMarginMs = 60 * 1000; // renew well before expiry, so a call never leaves with a dying token
-    const TCHAR* UserAgent = TEXT("umicat-unreal-sdk/0.3.0");
+    const TCHAR* UserAgent = TEXT("umicat-unreal-sdk/0.4.0");
 
     FUmicatError MakeUmicatError(const FString& Code, int32 Status, const FString& Message)
     {
@@ -180,6 +180,22 @@ void UUmicatAISubsystem::Act(const TSharedRef<FJsonObject>& Request, FUmicatActD
         const TSharedPtr<FJsonObject>* UsagePtr = nullptr;
         if (R.Body->TryGetObjectField(TEXT("usage"), UsagePtr)) Out.Usage = *UsagePtr;
         R.Body->TryGetBoolField(TEXT("truncated"), Out.bTruncated);
+        const TArray<TSharedPtr<FJsonValue>>* RejArr = nullptr;
+        if (R.Body->TryGetArrayField(TEXT("rejected"), RejArr))
+        {
+            for (const TSharedPtr<FJsonValue>& V : *RejArr)
+            {
+                const TSharedPtr<FJsonObject> Obj = V.IsValid() ? V->AsObject() : nullptr;
+                if (!Obj.IsValid()) continue;
+                FUmicatRejectedAction A;
+                Obj->TryGetStringField(TEXT("name"), A.Name);
+                Obj->TryGetStringField(TEXT("reason"), A.Reason);
+                const TSharedPtr<FJsonObject>* ArgsPtr = nullptr;
+                if (Obj->TryGetObjectField(TEXT("args"), ArgsPtr)) A.Args = *ArgsPtr;
+                Out.Rejected.Add(MoveTemp(A));
+            }
+        }
+        R.Body->TryGetStringArrayField(TEXT("missing"), Out.Missing);
         OnDone.ExecuteIfBound(Out);
     }));
 }

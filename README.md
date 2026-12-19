@@ -5,7 +5,7 @@ calling an [umicat AI service](https://docs.umicat.ai/en/docs/ai-service/overvie
 over HTTPS. The plugin does the Steam sign-in, holds a short-lived per-player
 token, and never ships a model key inside your build.
 
-> Status: **0.3.0.** Builds on UE 5.9 (macOS arm64, Xcode 27.1); the layer-3 e2e
+> Status: **0.4.0.** Builds on UE 5.9 (macOS arm64, Xcode 27.1); the layer-3 e2e
 > (incl. real Steam) passes against prod (2026-12-11 — see `TESTING.md`). The
 > surface mirrors the [Godot](https://github.com/colorface-inc/umicat-godot-sdk)
 > and [Unity](https://github.com/colorface-inc/umicat-unity-sdk) SDKs call for
