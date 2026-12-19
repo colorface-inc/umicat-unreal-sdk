@@ -17,6 +17,8 @@ struct FUmicatError
     FString Code;
     int32 Status = 0;
     FString Message;
+    /** The service's own reason when it gives one (feature_not_enabled, memory_needs_player, ...); else empty. */
+    FString Reason;
 };
 
 /** One action the character chose. Args matches the arg shape your game declared. */
@@ -47,6 +49,12 @@ struct FUmicatActResult
     TArray<FUmicatRejectedAction> Rejected;
     /** Actions declared with "required": true that have no accepted call this turn. Your game decides what that means. */
     TArray<FString> Missing;
+    /** True when the request asked for memory; then the two fields below say what happened. */
+    bool bHasMemory = false;
+    /** Characters of stored conversation attached to the call. */
+    int32 MemoryAttachedChars = 0;
+    /** True when this turn was stored. */
+    bool bMemoryStored = false;
     FUmicatError Error;
 };
 
@@ -87,6 +95,15 @@ struct FUmicatOptions
 DECLARE_DELEGATE_OneParam(FUmicatActDelegate, const FUmicatActResult&);
 DECLARE_DELEGATE_OneParam(FUmicatCompleteDelegate, const FUmicatCompleteResult&);
 DECLARE_DELEGATE_OneParam(FUmicatSignInDelegate, const FUmicatSession&);
+
+/** A memory call's answer: the service's JSON as it came (memories / entries / cleared). */
+struct FUmicatMemoryResult
+{
+    bool bOk = false;
+    TSharedPtr<FJsonObject> Body;
+    FUmicatError Error;
+};
+DECLARE_DELEGATE_OneParam(FUmicatMemoryDelegate, const FUmicatMemoryResult&);
 
 /** Broadcast once per successful sign-in (shared concurrent callers counted once). */
 DECLARE_MULTICAST_DELEGATE_OneParam(FUmicatSignedInEvent, const FUmicatSession&);

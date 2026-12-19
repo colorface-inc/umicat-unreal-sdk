@@ -14,7 +14,7 @@
 namespace
 {
     constexpr int64 RenewMarginMs = 60 * 1000; // renew well before expiry, so a call never leaves with a dying token
-    const TCHAR* UserAgent = TEXT("umicat-unreal-sdk/0.4.0");
+    const TCHAR* UserAgent = TEXT("umicat-unreal-sdk/0.5.0");
 
     FUmicatError MakeUmicatError(const FString& Code, int32 Status, const FString& Message)
     {
@@ -196,8 +196,56 @@ void UUmicatAISubsystem::Act(const TSharedRef<FJsonObject>& Request, FUmicatActD
             }
         }
         R.Body->TryGetStringArrayField(TEXT("missing"), Out.Missing);
+        const TSharedPtr<FJsonObject>* MemPtr = nullptr;
+        if (R.Body->TryGetObjectField(TEXT("memory"), MemPtr) && MemPtr->IsValid())
+        {
+            Out.bHasMemory = true;
+            (*MemPtr)->TryGetNumberField(TEXT("attachedChars"), Out.MemoryAttachedChars);
+            (*MemPtr)->TryGetBoolField(TEXT("stored"), Out.bMemoryStored);
+        }
         OnDone.ExecuteIfBound(Out);
     }));
+}
+
+/* ------------------------------------ memory ---------------------------------- */
+
+void UUmicatAISubsystem::MemoryCall(const FString& Path, const TSharedRef<FJsonObject>& Body, FUmicatMemoryDelegate OnDone)
+{
+    CallRaw(Path, Body, FPostDelegate::CreateLambda([OnDone](const FPostResult& R)
+    {
+        FUmicatMemoryResult Out;
+        Out.bOk = R.bOk;
+        if (R.bOk) Out.Body = R.Body; else Out.Error = R.Error;
+        OnDone.ExecuteIfBound(Out);
+    }));
+}
+
+void UUmicatAISubsystem::MemoryList(FUmicatMemoryDelegate OnDone)
+{
+    MemoryCall(TEXT("/memory/list"), MakeShared<FJsonObject>(), MoveTemp(OnDone));
+}
+
+void UUmicatAISubsystem::MemoryRead(const FString& Key, FUmicatMemoryDelegate OnDone)
+{
+    TSharedRef<FJsonObject> B = MakeShared<FJsonObject>();
+    B->SetStringField(TEXT("key"), Key);
+    MemoryCall(TEXT("/memory/read"), B, MoveTemp(OnDone));
+}
+
+void UUmicatAISubsystem::MemoryClear(const FString& Key, FUmicatMemoryDelegate OnDone)
+{
+    TSharedRef<FJsonObject> B = MakeShared<FJsonObject>();
+    B->SetStringField(TEXT("key"), Key);
+    MemoryCall(TEXT("/memory/clear"), B, MoveTemp(OnDone));
+}
+
+void UUmicatAISubsystem::MemoryWrite(const FString& Key, const FString& Fact, int32 ExpiresInDays, FUmicatMemoryDelegate OnDone)
+{
+    TSharedRef<FJsonObject> B = MakeShared<FJsonObject>();
+    B->SetStringField(TEXT("key"), Key);
+    B->SetStringField(TEXT("fact"), Fact);
+    if (ExpiresInDays >= 0) B->SetNumberField(TEXT("expiresInDays"), ExpiresInDays);
+    MemoryCall(TEXT("/memory/write"), B, MoveTemp(OnDone));
 }
 
 void UUmicatAISubsystem::RunTask(const FString& Task, const TSharedRef<FJsonObject>& Variables, FUmicatCompleteDelegate OnDone)
@@ -306,6 +354,7 @@ void UUmicatAISubsystem::Post(const FString& Path, const TSharedRef<FJsonObject>
         FString Message = Text;
         if (Parsed.IsValid()) Parsed->TryGetStringField(TEXT("message"), Message);
         Out.Error = MakeUmicatError(CodeForStatus(Status), Status, Message);
+        if (Parsed.IsValid()) Parsed->TryGetStringField(TEXT("code"), Out.Error.Reason);
         OnDone.ExecuteIfBound(Out);
     });
     Req->ProcessRequest();

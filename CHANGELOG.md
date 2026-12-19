@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — 2026-12-19
+
+- Conversation memory (ADR-078): a `"memory"` object on the Act request is
+  passed through; `FUmicatActResult::bHasMemory` / `MemoryAttachedChars` /
+  `bMemoryStored`; `MemoryList`, `MemoryRead`, `MemoryClear`, `MemoryWrite`
+  (`FUmicatMemoryResult` carries the service's JSON).
+- `FUmicatError::Reason`: the service's own reason when it gives one.
+
 ## 0.4.0 — 2026-12-19
 
 - `FUmicatActResult::Rejected` (calls that broke a limit declared on an arg:

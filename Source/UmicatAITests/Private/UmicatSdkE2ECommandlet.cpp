@@ -86,6 +86,17 @@ namespace
         return *Res;
     }
 
+    /** Runs one memory call to completion: Call starts it with the delegate it is given. */
+    template <typename F>
+    FUmicatMemoryResult MemorySync(F Call, bool& bOutDone)
+    {
+        TSharedRef<FUmicatMemoryResult> Res = MakeShared<FUmicatMemoryResult>();
+        TSharedRef<bool> bDone = MakeShared<bool>(false);
+        Call(FUmicatMemoryDelegate::CreateLambda([Res, bDone](const FUmicatMemoryResult& R) { *Res = R; *bDone = true; }));
+        bOutDone = WaitFor([bDone] { return *bDone; });
+        return *Res;
+    }
+
     FUmicatCompleteResult TaskSync(UUmicatAISubsystem* AI, const FString& Task, const TSharedRef<FJsonObject>& Vars, bool& bOutDone)
     {
         TSharedRef<FUmicatCompleteResult> Res = MakeShared<FUmicatCompleteResult>();
@@ -177,6 +188,42 @@ namespace
                   TEXT("with the declared action and example arguments"), FString::FromInt(R.Do.Num()));
             Check(R.Missing.Num() == 1 && R.Missing[0] == TEXT("set_mood") && R.Rejected.Num() == 0,
                   TEXT("a required action it did not call comes back under Missing"), FString::Join(R.Missing, TEXT(",")));
+        }
+
+        // Memory (0.5.0): a fact written by the game, then a turn that reads and stores.
+        {
+            FUmicatMemoryResult W = MemorySync([AI](FUmicatMemoryDelegate D) {
+                AI->MemoryWrite(TEXT("npc:mira"), TEXT("The player saved the cat."), -1, D); }, bDone);
+            Check(bDone && W.bOk, TEXT("MemoryWrite stores a fact"), W.Error.Message);
+
+            TSharedRef<FJsonObject> Req = ActBody(TEXT("suspect"));
+            AddHistory(Req, TEXT("player"), TEXT("Who are you?"));
+            TSharedRef<FJsonObject> Mem = MakeShared<FJsonObject>();
+            Mem->SetStringField(TEXT("key"), TEXT("npc:mira"));
+            TSharedRef<FJsonObject> Read = MakeShared<FJsonObject>();
+            Read->SetNumberField(TEXT("maxChars"), 4000);
+            Mem->SetObjectField(TEXT("read"), Read);
+            Mem->SetBoolField(TEXT("write"), true);
+            Req->SetObjectField(TEXT("memory"), Mem);
+            const FUmicatActResult R = ActSync(AI, Req, bDone);
+            Check(bDone && R.bOk && R.bHasMemory && R.MemoryAttachedChars > 0 && R.bMemoryStored,
+                  TEXT("Act reads the memory and stores the turn"), FString::FromInt(R.MemoryAttachedChars));
+
+            FUmicatMemoryResult L = MemorySync([AI](FUmicatMemoryDelegate D) { AI->MemoryList(D); }, bDone);
+            const TArray<TSharedPtr<FJsonValue>>* Mems = nullptr;
+            const bool bListed = bDone && L.bOk && L.Body.IsValid() && L.Body->TryGetArrayField(TEXT("memories"), Mems) && Mems->Num() == 1;
+            Check(bListed, TEXT("MemoryList names it"), bListed ? FString() : L.Error.Message);
+
+            FUmicatMemoryResult E = MemorySync([AI](FUmicatMemoryDelegate D) { AI->MemoryRead(TEXT("npc:mira"), D); }, bDone);
+            const TArray<TSharedPtr<FJsonValue>>* Entries = nullptr;
+            Check(bDone && E.bOk && E.Body->TryGetArrayField(TEXT("entries"), Entries) && Entries->Num() == 2,
+                  TEXT("MemoryRead returns the fact and the turn"), E.Error.Message);
+
+            FUmicatMemoryResult C = MemorySync([AI](FUmicatMemoryDelegate D) { AI->MemoryClear(TEXT("npc:mira"), D); }, bDone);
+            FUmicatMemoryResult After = MemorySync([AI](FUmicatMemoryDelegate D) { AI->MemoryList(D); }, bDone);
+            const TArray<TSharedPtr<FJsonValue>>* Left = nullptr;
+            Check(C.bOk && After.bOk && After.Body->TryGetArrayField(TEXT("memories"), Left) && Left->Num() == 0,
+                  TEXT("MemoryClear forgets it"), C.Error.Message);
         }
 
         {

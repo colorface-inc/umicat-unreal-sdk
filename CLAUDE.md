@@ -96,4 +96,4 @@ Public, installed by copying the plugin. Bump `UmicatAI.uplugin` (`Version` and
 `VersionName`), the `UserAgent` string in `UmicatAISubsystem.cpp` (it said
 0.1.0 until 0.3.0), the README status line and `CHANGELOG.md`; compile through
 the e2e host (`Build.sh UmicatHostEditor Mac Development -Project=…`); tag
-`vX.Y.Z`. 0.3.0 and 0.4.0 on 2026-12-19.
+`vX.Y.Z`. 0.3.0, 0.4.0 and 0.5.0 (memory) on 2026-12-19.

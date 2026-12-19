@@ -67,6 +67,18 @@ public:
      */
     void Complete(const TSharedRef<FJsonObject>& Request, FUmicatCompleteDelegate OnDone);
 
+    /**
+     * Conversation memory (0.5.0). Add "memory": {"key", "read": {"maxChars"}, "write",
+     * "expiresInDays"} to an Act request and the service puts this player's stored
+     * conversation in front of "history" and stores the turn (send only the NEW lines).
+     * These four manage it: {memories:[...]}, {key, entries:[...]}, {cleared, entries}, {written}.
+     * ExpiresInDays < 0 keeps the memory's expiry, 0 = never.
+     */
+    void MemoryList(FUmicatMemoryDelegate OnDone);
+    void MemoryRead(const FString& Key, FUmicatMemoryDelegate OnDone);
+    void MemoryClear(const FString& Key, FUmicatMemoryDelegate OnDone);
+    void MemoryWrite(const FString& Key, const FString& Fact, int32 ExpiresInDays, FUmicatMemoryDelegate OnDone);
+
     /** Sign in now rather than on the first call. Concurrent callers share one sign-in. */
     void SignIn(FUmicatSignInDelegate OnDone);
 
@@ -106,6 +118,7 @@ private:
     DECLARE_DELEGATE_OneParam(FPostDelegate, const FPostResult&);
 
     void CallRaw(const FString& Path, const TSharedRef<FJsonObject>& Body, FPostDelegate OnDone);
+    void MemoryCall(const FString& Path, const TSharedRef<FJsonObject>& Body, FUmicatMemoryDelegate OnDone);
     void Post(const FString& Path, const TSharedRef<FJsonObject>& Body, bool bWithToken, const FString& BearerOverride, FPostDelegate OnDone);
 
     void ExchangeFreshTicket(FUmicatSignInDelegate OnDone);
