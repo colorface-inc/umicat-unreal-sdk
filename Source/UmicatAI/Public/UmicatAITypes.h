@@ -33,6 +33,8 @@ struct FUmicatActResult
     FString Say;
     TArray<FUmicatAction> Do;
     TSharedPtr<FJsonObject> Usage;
+    /** True when the reply stopped at maxTokens: the line may be cut off or missing (and was still charged). Raise maxTokens, or leave it unset. */
+    bool bTruncated = false;
     FUmicatError Error;
 };
 
@@ -41,6 +43,8 @@ struct FUmicatCompleteResult
 {
     bool bOk = false;
     FString Text;
+    /** True when the reply stopped at maxTokens: the line may be cut off or missing (and was still charged). Raise maxTokens, or leave it unset. */
+    bool bTruncated = false;
     FUmicatError Error;
 };
 

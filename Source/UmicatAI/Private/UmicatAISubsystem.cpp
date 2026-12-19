@@ -179,6 +179,7 @@ void UUmicatAISubsystem::Act(const TSharedRef<FJsonObject>& Request, FUmicatActD
         }
         const TSharedPtr<FJsonObject>* UsagePtr = nullptr;
         if (R.Body->TryGetObjectField(TEXT("usage"), UsagePtr)) Out.Usage = *UsagePtr;
+        R.Body->TryGetBoolField(TEXT("truncated"), Out.bTruncated);
         OnDone.ExecuteIfBound(Out);
     }));
 }
@@ -197,6 +198,7 @@ void UUmicatAISubsystem::RunTask(const FString& Task, const TSharedRef<FJsonObje
         R.Body->TryGetBoolField(TEXT("ok"), bServerOk);
         Out.bOk = bServerOk;
         R.Body->TryGetStringField(TEXT("text"), Out.Text);
+        R.Body->TryGetBoolField(TEXT("truncated"), Out.bTruncated);
         OnDone.ExecuteIfBound(Out);
     }));
 }
@@ -209,6 +211,7 @@ void UUmicatAISubsystem::Complete(const TSharedRef<FJsonObject>& Request, FUmica
         if (!R.bOk) { Out.bOk = false; Out.Error = R.Error; OnDone.ExecuteIfBound(Out); return; }
         Out.bOk = true;
         R.Body->TryGetStringField(TEXT("text"), Out.Text);
+        R.Body->TryGetBoolField(TEXT("truncated"), Out.bTruncated);
         OnDone.ExecuteIfBound(Out);
     }));
 }
