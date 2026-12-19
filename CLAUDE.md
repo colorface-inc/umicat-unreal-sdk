@@ -79,3 +79,17 @@ timeout is reported as `network` (UE doesn't cleanly separate it here), and a
 packaged-build test of the `GIsEditor` guard. Real Steam-library launch and the
 ownership check wait on umicat's own AppID (ADR-069 layer 4/5), as with Godot.
 Blueprint nodes and a Marketplace listing are later.
+
+## Reply flags
+
+`FUmicatActResult::bTruncated` / `FUmicatCompleteResult::bTruncated` (0.3.0):
+the reply stopped at `maxTokens` (server ADR-074 D10). Unset `maxTokens` = as
+long as the model allows.
+
+## Releasing
+
+Public, installed by copying the plugin. Bump `UmicatAI.uplugin` (`Version` and
+`VersionName`), the `UserAgent` string in `UmicatAISubsystem.cpp` (it said
+0.1.0 until 0.3.0), the README status line and `CHANGELOG.md`; compile through
+the e2e host (`Build.sh UmicatHostEditor Mac Development -Project=…`); tag
+`vX.Y.Z`. 0.3.0 on 2026-12-19.
