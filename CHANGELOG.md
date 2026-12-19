@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.2.0 — unreleased
+## 0.3.0 — 2026-12-19
+
+- `bTruncated` on `FUmicatActResult` and `FUmicatCompleteResult`: true when the
+  reply stopped at `maxTokens` — the line may be cut off or missing, and was
+  still charged. Raise `maxTokens`, or leave it unset: with no cap the reply may
+  be as long as the model allows (server change, same day).
+- The `User-Agent` now carries the real version (it said 0.1.0).
+
+## 0.2.0 — 2026-12-16
 
 - `RunTask(Task, Variables, OnDone)`: run a task of the AI service by name
   (umicat-design ADR-075). The prompt is a file in the project; the game sends

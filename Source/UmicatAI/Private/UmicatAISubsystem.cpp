@@ -14,7 +14,7 @@
 namespace
 {
     constexpr int64 RenewMarginMs = 60 * 1000; // renew well before expiry, so a call never leaves with a dying token
-    const TCHAR* UserAgent = TEXT("umicat-unreal-sdk/0.1.0");
+    const TCHAR* UserAgent = TEXT("umicat-unreal-sdk/0.3.0");
 
     FUmicatError MakeUmicatError(const FString& Code, int32 Status, const FString& Message)
     {
